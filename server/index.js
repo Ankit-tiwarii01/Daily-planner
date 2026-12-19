@@ -5,8 +5,10 @@ import { readJsonBody } from './request-body.js';
 import { pool, initializeDatabase } from './database.js';
 import { handlePlannerApi } from './planner-api.js';
 
-const port = Number(process.env.API_PORT || 3001);
-const host = '127.0.0.1';
+// Hosting platforms such as Render provide PORT and need the server to listen on all interfaces.
+// Locally (no PORT set) the server stays on 127.0.0.1:3001 exactly as before.
+const port = Number(process.env.API_PORT || process.env.PORT || 3001);
+const host = process.env.PORT ? '0.0.0.0' : '127.0.0.1';
 const baseUrl = (process.env.LEETCODE_API_BASE_URL || 'https://alfa-leetcode-api.onrender.com').replace(/\/$/, '');
 const refreshWindow = 30 * 60 * 1000;
 const minimumManualInterval = 10_000;
