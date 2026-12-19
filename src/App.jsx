@@ -5,15 +5,13 @@ import DailyPlanner from './pages/DailyPlanner';
 import CalendarPage from './pages/CalendarPage';
 import Analytics from './pages/Analytics';
 import Settings from './pages/Settings';
-import AuthPage from './pages/AuthPage';
 
 const PAGES = { dashboard: Dashboard, planner: DailyPlanner, calendar: CalendarPage, analytics: Analytics, settings: Settings };
 
 export default function App() {
-  const { page, user, authLoading, startupError, saveState, retrySave } = usePlanner();
+  const { page, authLoading, startupError, saveState, retrySave } = usePlanner();
   if (authLoading) return <main className="grid min-h-screen place-items-center text-sm text-muted">Loading your planner…</main>;
   if (startupError) return <main className="grid min-h-screen place-items-center px-6 text-center text-sm text-rose-700 dark:text-rose-300">Could not load your planner: {startupError}</main>;
-  if (!user) return <AuthPage />;
   const Page = PAGES[page] || Dashboard;
   return (
     <div className="min-h-screen">
