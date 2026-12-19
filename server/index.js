@@ -1,11 +1,12 @@
 import './load-env.js';
 import http from 'node:http';
-import { currentUser, handleAuth, readJsonBody } from './auth.js';
+import { getLocalUser } from './local-user.js';
+import { readJsonBody } from './request-body.js';
 import { pool, initializeDatabase } from './database.js';
 import { handlePlannerApi } from './planner-api.js';
 
 const port = Number(process.env.API_PORT || 3001);
-const host = process.env.API_HOST || '127.0.0.1';
+const host = '127.0.0.1';
 const baseUrl = (process.env.LEETCODE_API_BASE_URL || 'https://alfa-leetcode-api.onrender.com').replace(/\/$/, '');
 const refreshWindow = 30 * 60 * 1000;
 const minimumManualInterval = 10_000;
@@ -178,15 +179,22 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://localhost');
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'access-control-allow-headers': 'content-type' }); return res.end(); }
   try {
-    const authResult = await handleAuth(req, res, url, jsonResponse);
-    if (authResult !== null) return authResult;
+    if (url.pathname === '/api/profile' && req.method === 'GET') return jsonResponse(res, 200, { user: await getLocalUser() });
+    if (url.pathname === '/api/profile' && req.method === 'PATCH') {
+      const user = await getLocalUser();
+      const body = await readJsonBody(req, 16_384);
+      if (body.name !== undefined && (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 80)) return jsonResponse(res, 400, { error: 'Name must contain 1 to 80 characters.' });
+      if (body.darkMode !== undefined && typeof body.darkMode !== 'boolean') return jsonResponse(res, 400, { error: 'darkMode must be true or false.' });
+      const { rows } = await pool.query(`UPDATE users SET name=COALESCE($2,name), dark_mode=COALESCE($3,dark_mode)
+        WHERE id=$1 RETURNING id,name,email,dark_mode AS "darkMode"`, [user.id, body.name?.trim() ?? null, body.darkMode ?? null]);
+      return jsonResponse(res, 200, { user: rows[0] });
+    }
     if (url.pathname.startsWith('/api/records')) {
       const result = await handlePlannerApi(req, res, url, jsonResponse);
       if (result !== null) return result;
     }
     if (url.pathname.startsWith('/api/leetcode')) {
-      const user = await currentUser(req);
-      if (!user) return jsonResponse(res, 401, { error: 'Authentication required.' });
+      const user = await getLocalUser();
       if (req.method === 'GET' && url.pathname === '/api/leetcode') return jsonResponse(res, 200, await loadStore(user.id));
       if (req.method === 'PATCH' && url.pathname === '/api/leetcode/settings') {
         const body = await readJsonBody(req, 16_384);

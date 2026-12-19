@@ -1,5 +1,6 @@
 import { pool, withTransaction } from './database.js';
-import { currentUser, readJsonBody } from './auth.js';
+import { getLocalUser } from './local-user.js';
+import { readJsonBody } from './request-body.js';
 
 const todayKey = () => {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -195,8 +196,7 @@ async function importLegacyRecords(userId, body) {
 }
 
 export async function handlePlannerApi(req, res, url, jsonResponse) {
-  const user = await currentUser(req);
-  if (!user) return jsonResponse(res, 401, { error: 'Authentication required.' });
+  const user = await getLocalUser();
   if (req.method === 'GET' && url.pathname === '/api/records') return jsonResponse(res, 200, { records: await loadRecords(user.id) });
   if (req.method === 'POST' && url.pathname === '/api/records/import-legacy') {
     const result = await importLegacyRecords(user.id, await readJsonBody(req));

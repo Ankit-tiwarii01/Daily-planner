@@ -7,7 +7,7 @@ import { todayKey } from '../lib/dates';
 import { finishLegacyImport, hasLegacyImport, readLegacyData } from '../lib/storage';
 
 export default function Settings() {
-  const { records, settings, user, updateSettings, replaceRecords, logout, leetcode, saveLeetcodeUsername } = usePlanner();
+  const { records, settings, updateSettings, replaceRecords, leetcode, saveLeetcodeUsername } = usePlanner();
   const fileRef = useRef(null);
   const [confirm, setConfirm] = useState(null); // 'reset' | { import: records }
   const [message, setMessage] = useState('');
@@ -75,7 +75,7 @@ export default function Settings() {
   const saveLeetcodeSetting = async () => {
     try {
       await saveLeetcodeUsername(leetcodeUsername.trim());
-      setMessage('LeetCode username saved for this account.');
+      setMessage('LeetCode username saved for this planner.');
     } catch (error) { setMessage(`Could not save LeetCode username: ${error.message}`); }
   };
 
@@ -85,12 +85,11 @@ export default function Settings() {
       <div className="space-y-4">
         <section className="card p-5">
           <h2 className="font-semibold">Profile</h2>
-          <p className="mt-2 text-sm text-muted">Signed in as {user.email}</p>
+          <p className="mt-2 text-sm text-muted">This planner has one local profile.</p>
           <label className="mt-3 block text-sm text-muted">
             Name used in the dashboard greeting
             <input className="field mt-1 block w-full" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} onBlur={() => { if (nameDraft.trim() !== settings.name) updateSettings({ name: nameDraft }).catch((error) => setMessage(`Profile update failed: ${error.message}`)); }} placeholder="Your name" maxLength={80} />
           </label>
-          <button className="btn mt-4" onClick={() => logout()}>Log out</button>
         </section>
 
         <section className="card flex items-center justify-between gap-4 p-5">
@@ -106,7 +105,7 @@ export default function Settings() {
 
         <section className="card p-5">
           <h2 className="font-semibold">LeetCode profile</h2>
-          <p className="mt-1 text-sm text-muted">This username and its cached statistics are saved separately for this account.</p>
+          <p className="mt-1 text-sm text-muted">This username and its cached statistics are saved in this planner.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <input className="field min-w-0 flex-1" value={leetcodeUsername} onChange={(event) => setLeetcodeUsername(event.target.value)} placeholder="LeetCode username" maxLength={39} />
             <button className="btn" onClick={saveLeetcodeSetting}>Save username</button>
@@ -115,7 +114,7 @@ export default function Settings() {
 
         <section className="card p-5">
           <h2 className="font-semibold">Your data</h2>
-          <p className="mt-1 text-sm text-muted">{count} saved {count === 1 ? 'day' : 'days'}, stored securely in your account.</p>
+          <p className="mt-1 text-sm text-muted">{count} saved {count === 1 ? 'day' : 'days'} in this planner.</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button className="btn" onClick={exportData} disabled={!count}><Download size={15} /> Export backup</button>
             <button className="btn" onClick={() => fileRef.current?.click()}><Upload size={15} /> Import backup</button>

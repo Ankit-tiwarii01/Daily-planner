@@ -30,14 +30,6 @@ export async function initializeDatabase() {
       dark_mode boolean NOT NULL DEFAULT false,
       created_at timestamptz NOT NULL DEFAULT now()
     );
-    CREATE TABLE IF NOT EXISTS auth_sessions (
-      token_hash text PRIMARY KEY,
-      user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      expires_at timestamptz NOT NULL,
-      created_at timestamptz NOT NULL DEFAULT now()
-    );
-    CREATE INDEX IF NOT EXISTS auth_sessions_user_id_idx ON auth_sessions(user_id);
-    CREATE INDEX IF NOT EXISTS auth_sessions_expires_at_idx ON auth_sessions(expires_at);
     CREATE TABLE IF NOT EXISTS daily_records (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -101,6 +93,22 @@ export async function initializeDatabase() {
       updated_at timestamptz NOT NULL DEFAULT now()
     );
   `);
+
+  const localEmail = 'local@daily-planner.invalid';
+  const localResult = await pool.query('SELECT id FROM users WHERE email=$1', [localEmail]);
+  let localId = localResult.rows[0]?.id;
+  if (!localId) {
+    const firstUser = await pool.query('SELECT id FROM users ORDER BY created_at, id LIMIT 1');
+    if (firstUser.rows[0]) {
+      localId = firstUser.rows[0].id;
+      await pool.query("UPDATE users SET email=$2, password_hash='single-user-local-profile' WHERE id=$1", [localId, localEmail]);
+    } else {
+      const created = await pool.query("INSERT INTO users(name,email,password_hash) VALUES ('Local Planner',$1,'single-user-local-profile') RETURNING id", [localEmail]);
+      localId = created.rows[0].id;
+    }
+  }
+  await pool.query('DELETE FROM users WHERE id<>$1', [localId]);
+  await pool.query('DROP TABLE IF EXISTS auth_sessions');
 
 }
 

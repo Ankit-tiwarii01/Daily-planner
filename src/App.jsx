@@ -9,8 +9,8 @@ import Settings from './pages/Settings';
 const PAGES = { dashboard: Dashboard, planner: DailyPlanner, calendar: CalendarPage, analytics: Analytics, settings: Settings };
 
 export default function App() {
-  const { page, authLoading, startupError, saveState, retrySave } = usePlanner();
-  if (authLoading) return <main className="grid min-h-screen place-items-center text-sm text-muted">Loading your planner…</main>;
+  const { page, loading, startupError, saveState, retrySave } = usePlanner();
+  if (loading) return <main className="grid min-h-screen place-items-center text-sm text-muted">Loading your planner…</main>;
   if (startupError) return <main className="grid min-h-screen place-items-center px-6 text-center text-sm text-rose-700 dark:text-rose-300">Could not load your planner: {startupError}</main>;
   const Page = PAGES[page] || Dashboard;
   return (

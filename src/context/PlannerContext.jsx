@@ -16,8 +16,7 @@ export function PlannerProvider({ children }) {
   const [records, setRecords] = useState({});
   const [settings, setSettings] = useState({ name: '', dark: false });
   const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [authError, setAuthError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [startupError, setStartupError] = useState('');
   const [saveState, setSaveState] = useState({ status: 'saved', date: null });
   const [leetcode, setLeetcode] = useState({ stats: null, profile: null, lastUpdated: null, endpointChecks: { profile: null, solved: null }, status: { connected: false, message: 'Not synced yet.' } });
@@ -27,70 +26,31 @@ export function PlannerProvider({ children }) {
   const timers = useRef(new Map());
   const pendingRecords = useRef(new Map());
   const writeChains = useRef(new Map());
-  const authGeneration = useRef(0);
-
-  const loadAccount = useCallback(async (account, generation) => {
-    const { records: savedRecords } = await requestJson('/api/records');
-    if (generation !== authGeneration.current) return;
-    setUser(account);
-    setSettings({ name: account.name || '', dark: !!account.darkMode });
-    setRecords(savedRecords || {});
-    setSaveState({ status: 'saved', date: null });
-    setPage('dashboard');
-  }, []);
-
   useEffect(() => {
     let active = true;
-    const generation = ++authGeneration.current;
-    requestJson('/api/auth/me').then(({ user: account }) => loadAccount(account, generation)).catch((error) => {
-      if (active && error.message !== 'Authentication required.') setStartupError(error.message);
-    }).finally(() => { if (active) setAuthLoading(false); });
+    Promise.all([requestJson('/api/profile'), requestJson('/api/records')]).then(([{ user: profile }, { records: savedRecords }]) => {
+      if (!active) return;
+      setUser(profile);
+      setSettings({ name: profile.name || '', dark: !!profile.darkMode });
+      setRecords(savedRecords || {});
+      setSaveState({ status: 'saved', date: null });
+    }).catch((error) => { if (active) setStartupError(error.message); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; for (const timer of timers.current.values()) window.clearTimeout(timer); };
-  }, [loadAccount]);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', !!settings.dark);
   }, [settings.dark]);
 
   const updateSettings = useCallback(async (patch) => {
-    const generation = authGeneration.current;
     const body = {};
     if (patch.name !== undefined) body.name = patch.name;
     if (patch.dark !== undefined) body.darkMode = patch.dark;
-    const { user: account } = await requestJson('/api/auth/profile', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (generation !== authGeneration.current) return;
+    const { user: account } = await requestJson('/api/profile', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     setUser(account);
     setSettings({ name: account.name || '', dark: !!account.darkMode });
   }, []);
-
-  const clearAccountState = useCallback(() => {
-    for (const timer of timers.current.values()) window.clearTimeout(timer);
-    timers.current.clear(); pendingRecords.current.clear(); writeChains.current.clear();
-    setUser(null); setRecords({}); setSettings({ name: '', dark: false });
-    setLeetcode({ stats: null, profile: null, lastUpdated: null, endpointChecks: { profile: null, solved: null }, status: { connected: false, message: 'Not synced yet.' } });
-  }, []);
-
-  const signIn = useCallback(async (path, credentials) => {
-    setAuthError(''); setAuthLoading(true);
-    const generation = ++authGeneration.current;
-    clearAccountState();
-    try {
-      const { user: account } = await requestJson(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(credentials) });
-      await loadAccount(account, generation);
-    } catch (error) { setAuthError(error.message); throw error; }
-    finally { setAuthLoading(false); }
-  }, [clearAccountState, loadAccount]);
-
-  const register = useCallback((credentials) => signIn('/api/auth/register', credentials), [signIn]);
-  const login = useCallback((credentials) => signIn('/api/auth/login', credentials), [signIn]);
-
-  const logout = useCallback(async () => {
-    ++authGeneration.current;
-    setAuthLoading(true); setAuthError(''); clearAccountState();
-    try { await requestJson('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); }
-    catch (error) { setAuthError(error.message); }
-    finally { setAuthLoading(false); }
-  }, [clearAccountState]);
 
   const persist = useCallback((date, record) => {
     const previous = writeChains.current.get(date) || Promise.resolve();
@@ -165,14 +125,11 @@ export function PlannerProvider({ children }) {
   }, [records, queueSave]);
 
   const deleteRecord = useCallback(async (date) => {
-    const generation = authGeneration.current;
     if (records[date]?.locked || date < todayKey()) return false;
     setSaveState({ status: 'saving', date });
     try {
       await flushSave(date);
-      if (generation !== authGeneration.current) return false;
       await requestJson(`/api/records/${date}`, { method: 'DELETE' });
-      if (generation !== authGeneration.current) return false;
       setRecords((previous) => { const copy = { ...previous }; delete copy[date]; return copy; });
       setSaveState({ status: 'saved', date });
       return true;
@@ -183,13 +140,10 @@ export function PlannerProvider({ children }) {
   }, [records, flushSave]);
 
   const endDay = useCallback(async (date) => {
-    const generation = authGeneration.current;
     setSaveState({ status: 'saving', date });
     try {
       await flushSave(date);
-      if (generation !== authGeneration.current) return null;
       const { record } = await requestJson(`/api/records/${date}/end`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-      if (generation !== authGeneration.current) return null;
       setRecords((previous) => ({ ...previous, [date]: record }));
       setSaveState({ status: 'saved', date });
       return record;
@@ -200,7 +154,6 @@ export function PlannerProvider({ children }) {
   }, [flushSave]);
 
   const replaceRecords = useCallback(async (next) => {
-    const generation = authGeneration.current;
     if (!Object.keys(next).length) {
       for (const timer of timers.current.values()) window.clearTimeout(timer);
       timers.current.clear();
@@ -208,35 +161,31 @@ export function PlannerProvider({ children }) {
       await Promise.all([...writeChains.current.values()].map((operation) => operation.catch(() => {})));
       const { deleted } = await requestJson('/api/records', { method: 'DELETE' });
       const { records: savedRecords } = await requestJson('/api/records');
-      if (generation !== authGeneration.current) return { deleted, remaining: 0 };
       setRecords(savedRecords || {});
       return { deleted, remaining: Object.keys(savedRecords || {}).length };
     }
     const { imported } = await requestJson('/api/records/import-legacy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ records: next }) });
     const { records: savedRecords } = await requestJson('/api/records');
-    if (generation !== authGeneration.current) return 0;
     setRecords(savedRecords || {});
     return imported;
   }, []);
 
   const refreshLeetcode = useCallback(async (force = false) => {
     if (!user) return null;
-    const generation = authGeneration.current;
     setLeetcodeLoading(true);
     try {
       const data = await requestJson('/api/leetcode/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ force }) });
-      if (generation === authGeneration.current) setLeetcode(data);
+      setLeetcode(data);
       return data;
     } catch (error) {
-      if (generation === authGeneration.current) setLeetcode((current) => ({ ...current, status: { ...current.status, connected: false, message: error.message } }));
+      setLeetcode((current) => ({ ...current, status: { ...current.status, connected: false, message: error.message } }));
       return null;
-    } finally { if (generation === authGeneration.current) setLeetcodeLoading(false); }
+    } finally { setLeetcodeLoading(false); }
   }, [user]);
 
   const saveLeetcodeUsername = useCallback(async (username) => {
-    const generation = authGeneration.current;
     const data = await requestJson('/api/leetcode/settings', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username }) });
-    if (generation === authGeneration.current) setLeetcode(data);
+    setLeetcode(data);
     return data;
   }, []);
 
@@ -261,7 +210,7 @@ export function PlannerProvider({ children }) {
   const openPlanner = useCallback((date) => { setSelectedDate(date); setPage('planner'); }, []);
 
   return (
-    <Ctx.Provider value={{ records, settings, user, authLoading, authError, startupError, register, login, logout, saveState, retrySave, leetcode, leetcodeLoading, refreshLeetcode, saveLeetcodeUsername, page, setPage, selectedDate, setSelectedDate, getRecord, updateRecord, deleteRecord, endDay, replaceRecords, updateSettings, openPlanner }}>
+    <Ctx.Provider value={{ records, settings, user, loading, startupError, saveState, retrySave, leetcode, leetcodeLoading, refreshLeetcode, saveLeetcodeUsername, page, setPage, selectedDate, setSelectedDate, getRecord, updateRecord, deleteRecord, endDay, replaceRecords, updateSettings, openPlanner }}>
       {children}
     </Ctx.Provider>
   );
