@@ -38,6 +38,8 @@ function normalizeRecord(date, input, { allowFinal = false } = {}) {
   record.running = { target: record.running?.target ?? '', distance: record.running?.distance ?? '', duration: record.running?.duration ?? '' };
   record.screen = { social: record.screen?.social ?? '', classes: record.screen?.classes ?? '' };
   record.scores = { study: record.scores?.study ?? null, health: record.scores?.health ?? null, time: record.scores?.time ?? null };
+  if (record.sugar !== undefined && record.sugar !== null && typeof record.sugar !== 'boolean') throw Object.assign(new Error('Sugar intake must be Yes, No, or unanswered.'), { status: 400 });
+  record.sugar = typeof record.sugar === 'boolean' ? record.sugar : null;
   if ((record.dailySteps === undefined || record.dailySteps === '') && (record.steps?.count ?? record.final?.steps?.count) != null) record.dailySteps = String(record.steps?.count ?? record.final.steps.count);
   for (const [label, score] of Object.entries(record.scores)) {
     if (score !== null && (numberOrNull(score) === null || numberOrNull(score) < 0 || numberOrNull(score) > 10)) throw Object.assign(new Error(`${label} score must be between 0 and 10.`), { status: 400 });
@@ -103,6 +105,7 @@ async function loadRecords(userId) {
         health: row.record_data.scores?.health ?? row.health_score,
         time: row.record_data.scores?.time ?? row.time_management_score,
       },
+      sugar: typeof row.record_data.sugar === 'boolean' ? row.record_data.sugar : null,
       dailySteps: row.daily_steps ?? row.record_data.dailySteps ?? row.record_data.steps?.count ?? null,
       tasks: tasksByRecord.get(row.id) || [],
       locked: row.day_status === 'locked',

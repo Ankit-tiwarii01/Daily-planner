@@ -18,6 +18,7 @@ export const blankRecord = (date) => ({
   water: '',
   dailySteps: '',
   junk: null,
+  sugar: null,
   scores: { study: null, health: null, time: null },
 });
 
@@ -43,7 +44,7 @@ export const isBlank = (r) =>
   !r.study.planned && !r.study.actual &&
   !num(r.running?.target) && !num(r.running?.distance) && !num(r.running?.duration) &&
   !r.screen.social && !r.screen.classes &&
-  !r.water && r.junk === null && (r.dailySteps === '' || r.dailySteps == null) &&
+  !r.water && r.junk === null && r.sugar == null && (r.dailySteps === '' || r.dailySteps == null) &&
   r.scores?.study == null && r.scores?.health == null && r.scores?.time == null;
 
 /** Performance level of a day, based on task completion. */

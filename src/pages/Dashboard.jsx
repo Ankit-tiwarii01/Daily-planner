@@ -27,6 +27,30 @@ export default function Dashboard() {
   const [celebrate, setCelebrate] = useState(null);
   const s = summarize(rec);
   const streak = useMemo(() => computeStreak(records, today), [records, today]);
+  const sugarSummary = useMemo(() => {
+    const prefix = `${view.y}-${String(view.m + 1).padStart(2, '0')}-`;
+    return Object.entries(records).reduce((summary, [date, record]) => {
+      if (!date.startsWith(prefix)) return summary;
+      if (record.sugar === true) summary.taken++;
+      else if (record.sugar === false) summary.free++;
+      return summary;
+    }, { taken: 0, free: 0 });
+  }, [records, view]);
+  const sugarResponseCount = sugarSummary.taken + sugarSummary.free;
+  const sugarTakenPercent = sugarResponseCount ? sugarSummary.taken / sugarResponseCount * 100 : 0;
+  const sugarFreePercent = sugarResponseCount ? sugarSummary.free / sugarResponseCount * 100 : 0;
+  const junkSummary = useMemo(() => {
+    const prefix = `${view.y}-${String(view.m + 1).padStart(2, '0')}-`;
+    return Object.entries(records).reduce((summary, [date, record]) => {
+      if (!date.startsWith(prefix)) return summary;
+      if (record.junk === true) summary.taken++;
+      else if (record.junk === false) summary.free++;
+      return summary;
+    }, { taken: 0, free: 0 });
+  }, [records, view]);
+  const junkResponseCount = junkSummary.taken + junkSummary.free;
+  const junkTakenPercent = junkResponseCount ? junkSummary.taken / junkResponseCount * 100 : 0;
+  const junkFreePercent = junkResponseCount ? junkSummary.free / junkResponseCount * 100 : 0;
 
   const [time, period] = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).split(' ');
   const name = settings.name.trim();
@@ -69,6 +93,57 @@ export default function Dashboard() {
         <StatCard icon={Gauge} label="Discipline score" value={s.scored ? `${fmtNum(s.discipline)}/10` : 'Not Rated'} hint={`Study ${s.scores.study == null ? '—' : fmtNum(s.scores.study)} · Health ${fmtNum(rec.scores.health)} · Time ${fmtNum(rec.scores.time)}`} />
         <StatCard icon={Flame} label="Productivity streak" value={`${streak} ${streak === 1 ? 'day' : 'days'}`} hint="Days at 70%+" />
       </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+      <section className="card p-5 sm:p-6" aria-labelledby="sugar-summary-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="sugar-summary-title" className="text-lg font-semibold">Monthly sugar summary</h2>
+          <span className="text-sm text-muted">{MONTHS[view.m]} {view.y} · {sugarResponseCount} answered {sugarResponseCount === 1 ? 'day' : 'days'}</span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="rounded-lg bg-bg p-3">
+            <p className="text-sm text-muted">Sugar Taken</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{sugarSummary.taken}</p>
+          </div>
+          <div className="rounded-lg bg-bg p-3">
+            <p className="text-sm text-muted">Sugar-Free Days</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{sugarSummary.free}</p>
+          </div>
+        </div>
+        <div className="mt-4">
+          <div className="mb-1.5 flex justify-between text-xs text-muted"><span>Monthly Progress</span><span>{sugarResponseCount ? `${Math.round(sugarTakenPercent)}% sugar taken` : 'No responses yet'}</span></div>
+          <div className="flex h-3 overflow-hidden rounded-full bg-line" role="img" aria-label={`${sugarSummary.taken} sugar taken days and ${sugarSummary.free} sugar-free days in ${MONTHS[view.m]} ${view.y}`}>
+            <div className="h-full bg-rose-500 transition-all" style={{ width: `${sugarTakenPercent}%` }} />
+            <div className="h-full bg-emerald-500 transition-all" style={{ width: `${sugarFreePercent}%` }} />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"><span><i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-rose-500" />Sugar taken</span><span><i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-500" />Sugar-free</span></div>
+        </div>
+      </section>
+      <section className="card p-5 sm:p-6" aria-labelledby="junk-summary-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="junk-summary-title" className="text-lg font-semibold">Monthly junk food summary</h2>
+          <span className="text-sm text-muted">{MONTHS[view.m]} {view.y} · {junkResponseCount} answered {junkResponseCount === 1 ? 'day' : 'days'}</span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="rounded-lg bg-bg p-3">
+            <p className="text-sm text-muted">Junk Food Taken</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{junkSummary.taken}</p>
+          </div>
+          <div className="rounded-lg bg-bg p-3">
+            <p className="text-sm text-muted">Junk-Free Days</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">{junkSummary.free}</p>
+          </div>
+        </div>
+        <div className="mt-4">
+          <div className="mb-1.5 flex justify-between text-xs text-muted"><span>Monthly Progress</span><span>{junkResponseCount ? `${Math.round(junkTakenPercent)}% junk food taken` : 'No responses yet'}</span></div>
+          <div className="flex h-3 overflow-hidden rounded-full bg-line" role="img" aria-label={`${junkSummary.taken} junk food days and ${junkSummary.free} junk-free days in ${MONTHS[view.m]} ${view.y}`}>
+            <div className="h-full bg-rose-500 transition-all" style={{ width: `${junkTakenPercent}%` }} />
+            <div className="h-full bg-emerald-500 transition-all" style={{ width: `${junkFreePercent}%` }} />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"><span><i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-rose-500" />Junk food taken</span><span><i className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-500" />Junk-free</span></div>
+        </div>
+      </section>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <section className="card p-5 sm:p-6">

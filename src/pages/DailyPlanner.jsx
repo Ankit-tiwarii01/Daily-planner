@@ -243,6 +243,14 @@ export default function DailyPlanner() {
                 </div>
                 <ProgressBar value={s.discipline} max={10} className="!h-2.5" />
               </div>
+              <section className="mt-8 border-t border-ink/30 pt-5">
+                <h3 className="text-center text-lg font-semibold">Sugar Intake Tracker</h3>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-[15px]">Did you consume sugar today?</span>
+                  <YesNo value={rec.sugar ?? null} readOnly={locked} onChange={(value) => upd((r) => { r.sugar = value; return r; })} />
+                </div>
+                <p className="mt-2 text-right text-xs text-muted">{locked ? 'Read-only' : 'Saved automatically'}</p>
+              </section>
             </div>
           </div>
 
